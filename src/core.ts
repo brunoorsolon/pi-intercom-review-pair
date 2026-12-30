@@ -166,15 +166,15 @@ export function developerPrompt(
     "Follow the repository workflow, including any skill selected by the role marker, before the generic pairing instructions below. That workflow governs review timing and prerequisites; omitting --pr does not waive them.",
     ...(context.pullRequest ? [continuationBrief("developer", context.pullRequest)] : []),
     "Work only on the issue scope. Trace affected callers, implement the root fix, and run the relevant checks.",
-    "Request independent review only after the candidate is committed and checked and the repository's review prerequisites are satisfied. If the workflow requires a draft/WIP pull request and published evidence first, open it and publish that evidence before asking the paired reviewer; private author preflight is not this independent review. When the work has a pull request, post the candidate details there first (full SHA, base SHA, checks with commands and results, workspace artifact paths and digests, and your response to each previous finding), then ask with only the SHA and that comment's URL: " +
-      `intercom({ action: "ask", to: ${JSON.stringify(reviewer.id)}, message: "Review candidate <full SHA>: <comment URL>" }).`,
-    "Only when the repository workflow permits review without a pull request, the ask carries the details itself: " +
-      `intercom({ action: "ask", to: ${JSON.stringify(reviewer.id)}, message: "Review candidate <full SHA>. Base: <base SHA>. Checks: <commands/results>. Workspace artifacts: <paths/digests>." }).`,
-    "With a pull request, intercom carries only pointers and the pull request is the published record: when the reviewer's message links a comment, read the findings there.",
+    "Request independent review only after the candidate is committed and checked and the repository's review prerequisites are satisfied. If the workflow requires a draft/WIP pull request and published evidence first, open it and publish that evidence before notifying the paired reviewer; private author preflight is not this independent review. When the work has a pull request, post the candidate details there first (full SHA, base SHA, checks with commands and results, workspace artifact paths and digests, and your response to each previous finding), then send only the SHA and that comment's URL: " +
+      `intercom({ action: "send", to: ${JSON.stringify(reviewer.id)}, message: "Review candidate <full SHA>: <comment URL>" }).`,
+    "Only when the repository workflow permits review without a pull request, the send carries the details itself: " +
+      `intercom({ action: "send", to: ${JSON.stringify(reviewer.id)}, message: "Review candidate <full SHA>. Base: <base SHA>. Checks: <commands/results>. Workspace artifacts: <paths/digests>." }).`,
+    "With a pull request, intercom carries only pointers and the pull request is the published record: when the reviewer's message links a comment with findings, read the findings there.",
     processMarker("developer"),
     "If the sessions use separate worktrees, provide a pushed revision, forge diff, or shared workspace path that lets the reviewer inspect the exact candidate rather than their local branch.",
-    "Send the review ask from this session, never from a subagent. If an ask is cancelled or times out, the reviewer may still deliver its result as a normal intercom message; treat that message as the reply and do not ask again for the same candidate.",
-    "Verify each finding, fix valid findings, rerun affected checks, and request review again. Finish only after the reviewer explicitly reports no findings or requests a human decision; silence and timeouts are not approval.",
+    "Send the review request from this session, never from a subagent, using fire-and-forget `send` (not blocking `ask`), then end your turn. Do not expect an intercom message on a passing review: the reviewer handles post-PASS workflow steps (including landing, when defined) and reports passing or human-only outcomes directly to the human.",
+    "If the reviewer sends findings or requests developer action, verify each finding, fix valid findings, rerun affected checks, and send the next candidate for review.",
   ].join("\n\n");
 }
 
@@ -184,17 +184,16 @@ export function reviewerPrompt(
   context: ReviewContext = {},
 ): string {
   return [
-    `You are the read-only reviewer for issue #${issue}.`,
+    `You are the independent reviewer for issue #${issue}.`,
     `The developer is ${developer.name} (exact intercom session ID ${developer.id}).`,
-    "Follow the repository workflow, including any skill selected by the role marker, before the generic pairing instructions below. Before starting independent review, verify its prerequisites. If a required draft/WIP pull request or published evidence is missing, tell the developer what is needed and wait; omitting --pr does not waive those prerequisites.",
+    "Follow the repository workflow, including any skill selected by the role marker, before the generic pairing instructions below. That workflow governs prerequisites, review execution, and post-PASS steps such as approval, completion, and landing. Before starting independent review, verify its prerequisites. If a required draft/WIP pull request or published evidence is missing, tell the developer what is needed and wait; omitting --pr does not waive those prerequisites.",
     ...(context.pullRequest ? [continuationBrief("reviewer", context.pullRequest)] : []),
     "Wait for the developer's review request, then inspect the exact candidate revision or shared workspace artifact it identifies. Do not assume your local worktree contains the candidate.",
-    "Review the full diff and affected callers for correctness, regressions, security, missing validation, and unrequested scope. Do not modify the implementation.",
-    "Write findings ordered by severity with exact file and line evidence. When the candidate has a pull request, post them on the pull request the review request links through this repository's standard review process (when the request omits one, locate it the usual way), then reply with only the verdict and that comment's URL, for example `REJECT: <comment URL>`. Only when the repository workflow permits review without a pull request, the reply carries the findings themselves.",
-    "Reply through the active intercom path with `intercom({ action: \"reply\", message: \"...\" })`. If the reply is not delivered, the developer's ask is no longer open. Send the same message with " +
-      `intercom({ action: "send", to: ${JSON.stringify(developer.id)}, message: "..." }) instead; never drop findings.`,
+    "Review the full diff and affected callers for correctness, regressions, security, missing validation, and unrequested scope. Do not edit the implementation; follow the repository workflow for any target synchronization or pull-request landing.",
+    "Write findings ordered by severity with exact file and line evidence. When the candidate has a pull request, post them on the pull request the review request links through this repository's standard review process (when the request omits one, locate it the usual way). When developer action is required (findings, missing prerequisites, or questions for the developer), send only the verdict and that comment's URL, for example `REJECT: <comment URL>` (or the findings themselves only when the repository workflow permits review without a pull request), with " +
+      `intercom({ action: "send", to: ${JSON.stringify(developer.id)}, message: "..." }).`,
     processMarker("reviewer"),
-    "After repairs, review the new candidate again. When nothing remains, reply explicitly with `No findings.`; request a human decision when the issue cannot be resolved from the settled scope.",
+    "After repairs, review the new candidate again. When nothing remains or only a human decision is needed, complete any repository-workflow post-PASS steps (such as landing) and report the outcome directly to the human in this session without messaging or waking the developer. Only if the developer unexpectedly left an open `ask` pending, close it with a single short `intercom({ action: \"reply\", message: \"...\" })` noting no developer action is needed.",
   ].join("\n\n");
 }
 

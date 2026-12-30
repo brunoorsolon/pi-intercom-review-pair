@@ -159,20 +159,21 @@ try {
   const firstDeveloperMessages = await developer.messages();
   const firstReviewerMessages = await reviewer.messages();
   assert.equal(occurrences(firstDeveloperMessages, "You are the developer for issue #710"), 1);
-  assert.equal(occurrences(firstReviewerMessages, "You are the read-only reviewer for issue #710"), 1);
+  assert.equal(occurrences(firstReviewerMessages, "You are the independent reviewer for issue #710"), 1);
 
   await developer.request({ type: "prompt", message: `/pair-review 710 --project ${project}` });
   await Promise.all(clients.map((client) => client.waitIdle()));
   assert.equal(occurrences(await developer.messages(), "You are the developer for issue #710"), 1);
-  assert.equal(occurrences(await reviewer.messages(), "You are the read-only reviewer for issue #710"), 1);
+  assert.equal(occurrences(await reviewer.messages(), "You are the independent reviewer for issue #710"), 1);
 
   await developer.request({ type: "prompt", message: "BEGIN_FAKE_REVIEW_LOOP" });
   await Promise.all(clients.map((client) => client.waitIdle()));
   const developerTranscript = JSON.stringify(await developer.messages());
   const reviewerTranscript = JSON.stringify(await reviewer.messages());
-  for (const marker of ["FAKE_REVIEW_REQUEST_1", "FINDING: repair the fake regression", "FAKE_REVIEW_REQUEST_2 repaired", "No findings.", "repair-review-loop-complete"]) {
+  for (const marker of ["FAKE_REVIEW_REQUEST_1", "FINDING: repair the fake regression", "FAKE_REVIEW_REQUEST_2 repaired"]) {
     assert.match(developerTranscript, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+  assert.doesNotMatch(developerTranscript, /No findings\./);
   assert.match(reviewerTranscript, /FAKE_REVIEW_REQUEST_1/);
   assert.match(reviewerTranscript, /FAKE_REVIEW_REQUEST_2 repaired/);
   assert.match(reviewerTranscript, /No findings\./);
