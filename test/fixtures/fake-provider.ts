@@ -86,23 +86,22 @@ export default function fakeReviewProvider(pi: { registerProvider(name: string, 
       const lastText = messageText(last);
       const transcript = context.messages.map(messageText).join("\n");
       const reviewerId = transcript.match(/reviewer is .*\(exact intercom session ID ([^)]+)\)/)?.[1];
+      const developerId = transcript.match(/developer is .*\(exact intercom session ID ([^)]+)\)/)?.[1];
 
       if (role === "developer" && last?.role === "user" && lastText.includes("BEGIN_FAKE_REVIEW_LOOP")) {
         if (!reviewerId) return streamText(model, "missing reviewer id");
-        return streamTool(model, "intercom", { action: "ask", to: reviewerId, message: "FAKE_REVIEW_REQUEST_1" });
+        return streamTool(model, "intercom", { action: "send", to: reviewerId, message: "FAKE_REVIEW_REQUEST_1" });
       }
       if (role === "reviewer" && last?.role === "user" && lastText.includes("FAKE_REVIEW_REQUEST_1")) {
-        return streamTool(model, "intercom", { action: "reply", message: "FINDING: repair the fake regression" });
+        if (!developerId) return streamText(model, "missing developer id");
+        return streamTool(model, "intercom", { action: "send", to: developerId, message: "FINDING: repair the fake regression" });
       }
-      if (role === "developer" && last?.role === "toolResult" && lastText.includes("FINDING:")) {
+      if (role === "developer" && last?.role === "user" && lastText.includes("FINDING:")) {
         if (!reviewerId) return streamText(model, "missing reviewer id");
-        return streamTool(model, "intercom", { action: "ask", to: reviewerId, message: "FAKE_REVIEW_REQUEST_2 repaired" });
+        return streamTool(model, "intercom", { action: "send", to: reviewerId, message: "FAKE_REVIEW_REQUEST_2 repaired" });
       }
       if (role === "reviewer" && last?.role === "user" && lastText.includes("FAKE_REVIEW_REQUEST_2")) {
-        return streamTool(model, "intercom", { action: "reply", message: "No findings." });
-      }
-      if (role === "developer" && last?.role === "toolResult" && lastText.includes("No findings.")) {
-        return streamText(model, "repair-review-loop-complete");
+        return streamText(model, "No findings. review-complete");
       }
       return streamText(model, "pair-smoke-ready");
     },

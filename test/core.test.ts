@@ -131,20 +131,21 @@ test("role prompts pin exact peers and the repair-review loop", () => {
   const developer = developerPrompt("710", { id: "reviewer-id", name: "billing-710-review" });
   assert.match(developer, /You are the developer for issue #710\./);
   assert.doesNotMatch(developer, /in project/);
-  assert.match(developer, /to: "reviewer-id"/);
+  assert.match(developer, /action: "send", to: "reviewer-id"/);
+  assert.doesNotMatch(developer, /action: "ask"/);
   assert.match(developer, /full SHA/);
   assert.match(developer, /fix valid findings/);
-  assert.match(developer, /silence and timeouts are not approval/);
+  assert.match(developer, /Do not expect an intercom message on a passing review/);
   assert.ok(developer.includes(processMarker("developer")));
 
   const reviewer = reviewerPrompt("710", { id: "developer-id", name: "billing-710" });
-  assert.match(reviewer, /You are the read-only reviewer for issue #710\./);
+  assert.match(reviewer, /You are the independent reviewer for issue #710\./);
   assert.doesNotMatch(reviewer, /in project/);
-  assert.match(reviewer, /read-only reviewer/);
+  assert.doesNotMatch(reviewer, /read-only reviewer/);
   assert.match(reviewer, /exact candidate revision/);
-  assert.match(reviewer, /action: "reply"/);
   assert.match(reviewer, /action: "send", to: "developer-id"/);
-  assert.match(reviewer, /No findings\./);
+  assert.match(reviewer, /without messaging or waking the developer/);
+  assert.match(reviewer, /post-PASS steps/);
   assert.ok(reviewer.includes(processMarker("reviewer")));
   assert.notEqual(processMarker("developer"), processMarker("reviewer"));
 

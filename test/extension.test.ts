@@ -337,7 +337,7 @@ test("always treats the invoking session as developer", async () => {
     assert.equal(scenario.reviewer.session.name, "billing-713");
     assert.equal(scenario.base.session.name, "billing-713-review");
     assert.match(scenario.reviewer.prompts[0]!, /You are the developer/);
-    assert.match(scenario.base.prompts[0]!, /You are the read-only reviewer/);
+    assert.match(scenario.base.prompts[0]!, /You are the independent reviewer/);
     assert.match(scenario.reviewer.notifications.at(-1)!.message, /Review pair active/);
   } finally {
     scenario.restore();
